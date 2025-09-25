@@ -1,50 +1,52 @@
-# [PROJECT_NAME] Constitution
-<!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
+<!--
+Sync Impact Report:
+Version change: none → 1.0.0
+Initial constitution creation from template
+Added sections: All core principles and governance framework
+Templates requiring updates: ✅ All templates already aligned with constitutional principles
+Follow-up TODOs: Ratification date requires confirmation from project stakeholders
+-->
+
+# MD-Index Specification System Constitution
 
 ## Core Principles
 
-### [PRINCIPLE_1_NAME]
-<!-- Example: I. Library-First -->
-[PRINCIPLE_1_DESCRIPTION]
-<!-- Example: Every feature starts as a standalone library; Libraries must be self-contained, independently testable, documented; Clear purpose required - no organizational-only libraries -->
+### I. Specification-First Development
 
-### [PRINCIPLE_2_NAME]
-<!-- Example: II. CLI Interface -->
-[PRINCIPLE_2_DESCRIPTION]
-<!-- Example: Every library exposes functionality via CLI; Text in/out protocol: stdin/args → stdout, errors → stderr; Support JSON + human-readable formats -->
+Every feature MUST begin with a complete specification document before any implementation begins. Specifications MUST be business-focused, avoiding technical implementation details, and MUST include testable acceptance criteria. No code changes are permitted without an approved specification that clearly defines user value and success metrics.
 
-### [PRINCIPLE_3_NAME]
-<!-- Example: III. Test-First (NON-NEGOTIABLE) -->
-[PRINCIPLE_3_DESCRIPTION]
-<!-- Example: TDD mandatory: Tests written → User approved → Tests fail → Then implement; Red-Green-Refactor cycle strictly enforced -->
+### II. Test-Driven Development (NON-NEGOTIABLE)
 
-### [PRINCIPLE_4_NAME]
-<!-- Example: IV. Integration Testing -->
-[PRINCIPLE_4_DESCRIPTION]
-<!-- Example: Focus areas requiring integration tests: New library contract tests, Contract changes, Inter-service communication, Shared schemas -->
+Tests MUST be written before any implementation code. The Red-Green-Refactor cycle is strictly enforced: write failing tests, implement minimal code to pass tests, then refactor. Contract tests MUST validate API boundaries, integration tests MUST verify user scenarios, and unit tests MUST cover business logic edge cases.
 
-### [PRINCIPLE_5_NAME]
-<!-- Example: V. Observability, VI. Versioning & Breaking Changes, VII. Simplicity -->
-[PRINCIPLE_5_DESCRIPTION]
-<!-- Example: Text I/O ensures debuggability; Structured logging required; Or: MAJOR.MINOR.BUILD format; Or: Start simple, YAGNI principles -->
+### III. Constitutional Compliance
 
-## [SECTION_2_NAME]
-<!-- Example: Additional Constraints, Security Requirements, Performance Standards, etc. -->
+All development activities MUST comply with this constitution. Feature plans MUST include constitution check sections that validate adherence to principles. Any deviation from constitutional principles requires explicit justification and approval. Reviews MUST verify constitutional compliance before approval.
 
-[SECTION_2_CONTENT]
-<!-- Example: Technology stack requirements, compliance standards, deployment policies, etc. -->
+### IV. Structured Planning Process
 
-## [SECTION_3_NAME]
-<!-- Example: Development Workflow, Review Process, Quality Gates, etc. -->
+Features MUST follow the specification → planning → task generation → implementation workflow. Each phase has defined inputs, outputs, and quality gates. Planning documents MUST resolve all ambiguities before proceeding. Task generation MUST create concrete, ordered, testable work items.
 
-[SECTION_3_CONTENT]
-<!-- Example: Code review requirements, testing gates, deployment approval process, etc. -->
+### V. Documentation-Driven Architecture
+
+All design decisions MUST be documented with rationale. System contracts MUST be explicitly defined and tested. Architectural changes MUST include migration plans and impact assessments. Documentation MUST be maintained alongside code changes.
+
+### VI. Static first
+
+Build statically linked binaries with minimum OS dependencies.
+
+## Development Standards
+
+Development MUST follow established patterns: single project structure by default, web/mobile structures only when explicitly required. All code MUST include comprehensive error handling, structured logging, and performance considerations. Security best practices are mandatory for all components.
+
+## Quality Gates
+
+Every feature MUST pass constitution compliance checks at specification and post-design phases. All tests MUST pass before implementation is considered complete. Code reviews MUST verify adherence to principles and standards. Performance targets and constraints MUST be validated before release.
 
 ## Governance
-<!-- Example: Constitution supersedes all other practices; Amendments require documentation, approval, migration plan -->
 
-[GOVERNANCE_RULES]
-<!-- Example: All PRs/reviews must verify compliance; Complexity must be justified; Use [GUIDANCE_FILE] for runtime development guidance -->
+Constitution amendments require documented justification, stakeholder approval, and impact analysis. Version changes follow semantic versioning: MAJOR for incompatible governance changes, MINOR for new principles, PATCH for clarifications. All development artifacts MUST remain synchronized with constitutional changes.
 
-**Version**: [CONSTITUTION_VERSION] | **Ratified**: [RATIFICATION_DATE] | **Last Amended**: [LAST_AMENDED_DATE]
-<!-- Example: Version: 2.1.1 | Ratified: 2025-06-13 | Last Amended: 2025-07-16 -->
+Amendment procedure: propose changes via specification process, validate impact across all templates and documentation, obtain stakeholder approval, update version, propagate changes to dependent artifacts.
+
+**Version**: 1.0.0 | **Ratified**: 2025-09-25 | **Last Amended**: 2025-09-25
