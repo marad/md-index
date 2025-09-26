@@ -42,7 +42,7 @@ This is test content.
 
 	// Test with --verbose flag
 	t.Run("verbose_mode", func(t *testing.T) {
-		cmd := exec.Command("md-index", "index", tempDir, "--verbose")
+		cmd := exec.Command("md-index", "index", tempDir, "--verbose", "--force")
 		output, err := cmd.CombinedOutput()
 
 		assert.NoError(t, err, "Expected successful execution")

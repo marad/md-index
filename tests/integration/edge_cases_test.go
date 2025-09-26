@@ -186,7 +186,7 @@ This file will be made unreadable.`
 			require.NoError(t, err)
 
 			// Try to create database in read-only directory
-			cmd := exec.Command("md-index", "index", "--db-dir", readOnlyDir, testFile)
+			cmd := exec.Command("md-index", "index", "--db-dir", readOnlyDir, tempDir)
 			output, err := cmd.CombinedOutput()
 
 			// Should fail with permission error
@@ -215,7 +215,7 @@ This file will be made unreadable.`
 			err := os.WriteFile(largeFile, []byte(largeFrontmatter.String()), 0644)
 			require.NoError(t, err)
 
-			cmd := exec.Command("md-index", "index", largeFile, "--db-dir", tempDir)
+			cmd := exec.Command("md-index", "index", tempDir, "--db-dir", tempDir)
 			output, err := cmd.CombinedOutput()
 
 			// Should handle large frontmatter (either succeed or fail gracefully with size limit)
@@ -252,7 +252,7 @@ This file will be made unreadable.`
 			err := os.WriteFile(largeFile, []byte(largeContent.String()), 0644)
 			require.NoError(t, err)
 
-			cmd := exec.Command("md-index", "index", largeFile, "--db-dir", tempDir)
+			cmd := exec.Command("md-index", "index", tempDir, "--db-dir", tempDir)
 			output, err := cmd.CombinedOutput()
 
 			// Should handle large files (content shouldn't matter, only frontmatter is indexed)
@@ -455,7 +455,7 @@ Edge case content.`,
 				require.NoError(t, err)
 
 				// Test indexing unicode files
-				cmd := exec.Command("md-index", "index", "--db-dir", tempDir, filePath)
+				cmd := exec.Command("md-index", "index", "--db-dir", tempDir, tempDir)
 				output, err := cmd.CombinedOutput()
 
 				// Should handle unicode gracefully

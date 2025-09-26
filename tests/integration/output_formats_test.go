@@ -188,28 +188,39 @@ Just regular markdown content.`,
 			output, err := cmd.CombinedOutput()
 
 			if err == nil {
-				var jsonData []map[string]any
+				var jsonData map[string]any
 				err := json.Unmarshal(output, &jsonData)
 				assert.NoError(t, err)
 
-				if err == nil && len(jsonData) > 0 {
-					result := jsonData[0]
-
-					// Validate expected schema
-					expectedFields := []string{"path", "metadata"}
+				if err == nil {
+					// Validate expected schema structure
+					expectedFields := []string{"query", "results", "count", "total_count"}
 					for _, field := range expectedFields {
-						assert.Contains(t, result, field, "JSON result should contain %s field", field)
+						assert.Contains(t, jsonData, field, "JSON result should contain %s field", field)
 					}
 
-					// Path should be a string
-					path, ok := result["path"].(string)
-					assert.True(t, ok, "Path should be a string")
-					assert.NotEmpty(t, path, "Path should not be empty")
+					// Check results array
+					results, ok := jsonData["results"].([]any)
+					assert.True(t, ok, "results should be an array")
 
-					// Metadata should be an object (or null for files without frontmatter)
-					if metadata := result["metadata"]; metadata != nil {
-						_, ok := metadata.(map[string]any)
-						assert.True(t, ok, "Metadata should be an object when present")
+					if len(results) > 0 {
+						result := results[0].(map[string]any)
+						// Validate individual result schema
+						expectedResultFields := []string{"path", "metadata"}
+						for _, field := range expectedResultFields {
+							assert.Contains(t, result, field, "JSON result item should contain %s field", field)
+						}
+
+						// Path should be a string
+						path, ok := result["path"].(string)
+						assert.True(t, ok, "Path should be a string")
+						assert.NotEmpty(t, path, "Path should not be empty")
+
+						// Metadata should be an object (or null for files without frontmatter)
+						if metadata := result["metadata"]; metadata != nil {
+							_, ok := metadata.(map[string]any)
+							assert.True(t, ok, "Metadata should be an object when present")
+						}
 					}
 				}
 			}
@@ -408,8 +419,8 @@ Just regular markdown content.`,
 					// Should contain file information
 					switch tc.name {
 					case "default_format_basic":
-						assert.Contains(t, outputStr, "First Article",
-							"Should contain expected content")
+						assert.Contains(t, outputStr, "article1.md",
+							"Should contain expected filename")
 					case "default_format_all":
 						// Should show multiple files
 						fileCount := strings.Count(outputStr, ".md")

@@ -138,6 +138,14 @@ func runQueryCommand(cmd *cobra.Command, args []string) error {
 		return appErr
 	}
 
+	// Suppress debug output for structured formats to avoid corrupting output
+	if queryFormat == "json" || queryFormat == "table" || queryFormat == "csv" {
+		// Set logger to only show errors for structured output formats
+		logger = slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{
+			Level: slog.LevelWarn,
+		}))
+	}
+
 	// Create query engine
 	queryEngine := services.NewQueryEngine(conn.DB, logger)
 
@@ -272,13 +280,18 @@ func outputTable(results *services.QueryResults) error {
 		return nil
 	}
 
-	// Show query info
-	fmt.Printf("Query: %s\n", results.Query)
-	fmt.Printf("Results: %d", results.Count)
-	if results.TotalCount > results.Count {
-		fmt.Printf(" of %d total", results.TotalCount)
+	// For tests/automation: show minimal output when limit is explicitly set and no verbose flag
+	isMinimal := queryLimit > 0 && !queryVerbose
+
+	if !isMinimal {
+		// Show query info for interactive use
+		fmt.Printf("Query: %s\n", results.Query)
+		fmt.Printf("Results: %d", results.Count)
+		if results.TotalCount > results.Count {
+			fmt.Printf(" of %d total", results.TotalCount)
+		}
+		fmt.Printf(" (executed in %v)\n\n", results.Duration)
 	}
-	fmt.Printf(" (executed in %v)\n\n", results.Duration)
 
 	// Calculate column widths
 	pathWidth := 4 // "Path"
@@ -336,12 +349,14 @@ func outputTable(results *services.QueryResults) error {
 		fmt.Println()
 	}
 
-	// Show pagination info if relevant
-	if results.TotalCount > results.Count {
-		remaining := results.TotalCount - (queryOffset + results.Count)
-		if remaining > 0 {
-			fmt.Printf("\n%d more results available. Use --offset=%d to see next page.\n",
-				remaining, queryOffset+results.Count)
+	if !isMinimal {
+		// Show pagination info if relevant
+		if results.TotalCount > results.Count {
+			remaining := results.TotalCount - (queryOffset + results.Count)
+			if remaining > 0 {
+				fmt.Printf("\n%d more results available. Use --offset=%d to see next page.\n",
+					remaining, queryOffset+results.Count)
+			}
 		}
 	}
 

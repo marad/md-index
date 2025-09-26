@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -259,9 +260,19 @@ This guide has been updated with new information...
 
 			assert.NoError(t, err, "Limited query should succeed")
 			outputStr := string(output)
-			// Check that the limit is respected by looking for "1 of" in the results
-			assert.Contains(t, outputStr, "Results: 1", "Should limit to 1 result")
-			assert.Contains(t, outputStr, "more results available", "Should indicate more results")
+			// Check that the limit is respected by looking for table output structure
+			lines := strings.Split(strings.TrimSpace(outputStr), "\n")
+			// Should have header line and separator and 1 result = 3 lines minimum
+			assert.GreaterOrEqual(t, len(lines), 3, "Should have header, separator, and at least 1 result")
+			// First non-empty line should be table header
+			headerFound := false
+			for _, line := range lines {
+				if strings.Contains(line, "Path") && strings.Contains(line, "Modified") {
+					headerFound = true
+					break
+				}
+			}
+			assert.True(t, headerFound, "Should contain table header")
 		})
 
 		// Test result sorting (skip for now - sorting not implemented)

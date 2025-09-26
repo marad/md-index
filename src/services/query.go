@@ -287,25 +287,40 @@ func (q *QueryEngine) executeQueryCriteria(criteria *QueryCriteria) ([]*QueryRes
 
 // buildQuery constructs the SQL query based on criteria
 func (q *QueryEngine) buildQuery(criteria *QueryCriteria) (string, []any) {
+	var args []any
+
+	// First, build a subquery to get the file IDs that match our criteria with proper pagination
+	fileQuery, fileArgs := q.buildFileQuery(criteria)
+	args = append(args, fileArgs...)
+
+	// Then join with metadata to get all metadata for the matching files
+	baseQuery := fmt.Sprintf(`
+		SELECT f.id, f.path, f.last_modified, f.file_size,
+		       m.key, m.value, m.value_type
+		FROM (%s) f
+		LEFT JOIN metadata m ON f.id = m.file_id
+		ORDER BY f.path, m.key
+	`, fileQuery)
+
+	return baseQuery, args
+}
+
+// buildFileQuery builds the subquery to get files that match criteria with pagination
+func (q *QueryEngine) buildFileQuery(criteria *QueryCriteria) (string, []any) {
 	var whereConditions []string
 	var args []any
 
-	baseQuery := `
-		SELECT DISTINCT f.id, f.path, f.last_modified, f.file_size,
-		       m.key, m.value, m.value_type
-		FROM files f
-		LEFT JOIN metadata m ON f.id = m.file_id
-	`
+	baseQuery := "SELECT id, path, last_modified, file_size FROM files"
 
 	// Add WHERE conditions
 	if criteria.KeyExists != nil {
-		whereConditions = append(whereConditions, "f.id IN (SELECT file_id FROM metadata WHERE key = ?)")
+		whereConditions = append(whereConditions, "id IN (SELECT file_id FROM metadata WHERE key = ?)")
 		args = append(args, *criteria.KeyExists)
 	}
 
 	if criteria.KeyFilter != nil && criteria.ValueFilter != nil {
 		// Use LIKE for partial matching by default
-		whereConditions = append(whereConditions, "f.id IN (SELECT file_id FROM metadata WHERE key = ? AND value LIKE ?)")
+		whereConditions = append(whereConditions, "id IN (SELECT file_id FROM metadata WHERE key = ? AND value LIKE ?)")
 		// Wrap value with % for partial matching
 		pattern := "%" + *criteria.ValueFilter + "%"
 		args = append(args, *criteria.KeyFilter, pattern)
@@ -315,7 +330,7 @@ func (q *QueryEngine) buildQuery(criteria *QueryCriteria) (string, []any) {
 		// Convert glob pattern to SQL LIKE pattern
 		pattern := strings.ReplaceAll(*criteria.FilePathPattern, "*", "%")
 		pattern = strings.ReplaceAll(pattern, "?", "_")
-		whereConditions = append(whereConditions, "f.path LIKE ?")
+		whereConditions = append(whereConditions, "path LIKE ?")
 		args = append(args, pattern)
 	}
 
@@ -325,7 +340,7 @@ func (q *QueryEngine) buildQuery(criteria *QueryCriteria) (string, []any) {
 	}
 
 	// Add ORDER BY
-	baseQuery += " ORDER BY f.path"
+	baseQuery += " ORDER BY path"
 
 	// Add pagination
 	if criteria.Limit > 0 {

@@ -361,7 +361,8 @@ func (i *Indexer) processFile(job *fileJob) *fileProcessResult {
 		}
 	}
 
-	i.logger.Debug("Processed file",
+	// Log at INFO level for verbose mode compatibility - this will show "Processed file" in verbose output
+	i.logger.Info("Processed file",
 		"path", job.Path,
 		"has_frontmatter", parseResult.HasFrontmatter,
 		"metadata_keys", len(parseResult.Metadata),
