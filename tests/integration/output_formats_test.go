@@ -125,7 +125,7 @@ Just regular markdown content.`,
 					outputStr := string(output)
 
 					// Should be valid JSON
-					var jsonData interface{}
+					var jsonData any
 					err := json.Unmarshal([]byte(outputStr), &jsonData)
 					assert.NoError(t, err, "Output should be valid JSON")
 
@@ -139,7 +139,7 @@ Just regular markdown content.`,
 
 						case "json_with_limit":
 							// Should respect limit
-							if jsonArray, ok := jsonData.([]interface{}); ok {
+							if jsonArray, ok := jsonData.([]any); ok {
 								assert.LessOrEqual(t, len(jsonArray), 2,
 									"Should respect limit parameter")
 							}
@@ -152,9 +152,9 @@ Just regular markdown content.`,
 
 						case "json_no_results":
 							// Should be empty array or indicate no results
-							if jsonArray, ok := jsonData.([]interface{}); ok {
+							if jsonArray, ok := jsonData.([]any); ok {
 								assert.Len(t, jsonArray, 0, "Should have no results")
-							} else if jsonObj, ok := jsonData.(map[string]interface{}); ok {
+							} else if jsonObj, ok := jsonData.(map[string]any); ok {
 								// Or might be object with count: 0
 								if count, exists := jsonObj["count"]; exists {
 									assert.Equal(t, float64(0), count)
@@ -163,16 +163,16 @@ Just regular markdown content.`,
 						}
 
 						// Common JSON structure validation
-						if jsonArray, ok := jsonData.([]interface{}); ok && len(jsonArray) > 0 {
+						if jsonArray, ok := jsonData.([]any); ok && len(jsonArray) > 0 {
 							// Each result should have expected fields
-							firstResult := jsonArray[0].(map[string]interface{})
+							firstResult := jsonArray[0].(map[string]any)
 
 							// Should have file path
 							assert.Contains(t, firstResult, "path", "JSON result should have path field")
 
 							// Should have metadata if file has frontmatter
 							if metadata, exists := firstResult["metadata"]; exists && metadata != nil {
-								metaMap := metadata.(map[string]interface{})
+								metaMap := metadata.(map[string]any)
 								// At least one metadata field should exist for files with frontmatter
 								assert.Greater(t, len(metaMap), 0, "Metadata should not be empty for files with frontmatter")
 							}
@@ -187,7 +187,7 @@ Just regular markdown content.`,
 			output, err := cmd.CombinedOutput()
 
 			if err == nil {
-				var jsonData []map[string]interface{}
+				var jsonData []map[string]any
 				err := json.Unmarshal(output, &jsonData)
 				assert.NoError(t, err)
 
@@ -207,7 +207,7 @@ Just regular markdown content.`,
 
 					// Metadata should be an object (or null for files without frontmatter)
 					if metadata := result["metadata"]; metadata != nil {
-						_, ok := metadata.(map[string]interface{})
+						_, ok := metadata.(map[string]any)
 						assert.True(t, ok, "Metadata should be an object when present")
 					}
 				}
@@ -504,7 +504,7 @@ Just regular markdown content.`,
 						switch format {
 						case "json":
 							// Should be valid JSON (empty array or object)
-							var jsonData interface{}
+							var jsonData any
 							err := json.Unmarshal([]byte(outputStr), &jsonData)
 							assert.NoError(t, err, "Empty results should still be valid JSON")
 
@@ -590,7 +590,7 @@ Just regular markdown content.`,
 						"Format %s should produce output", format)
 
 					if format == "json" {
-						var jsonData interface{}
+						var jsonData any
 						err := json.Unmarshal([]byte(result.output), &jsonData)
 						assert.NoError(t, err, "JSON format should be valid JSON")
 					}
