@@ -1,0 +1,37 @@
+run:
+  timeout: 1m
+  issues-exit-code: 1
+  tests: true
+
+linters:
+  enable:
+    - gofmt
+    - golint
+    - govet
+    - errcheck
+    - gosimple
+    - staticcheck
+    - ineffassign
+    - misspell
+    - gocritic
+    - gocognit
+    - gocyclo
+    - gosec
+  disable:
+    - exhaustruct
+    - funlen
+
+linters-settings:
+  gocognit:
+    min-complexity: 15
+  gocyclo:
+    min-complexity: 15
+
+issues:
+  exclude-rules:
+    - path: _test\.go
+      linters:
+        - gosec
+    - path: test
+      linters:
+        - gosec

@@ -40,54 +40,54 @@
 
 ## Phase 3.1: Setup
 
-- [ ] T001 Create Go project structure with src/, tests/ directories and initialize go.mod
-- [ ] T002 Install Go dependencies: cobra, yaml.v3, modernc.org/sqlite, viper, slog
-- [ ] T003 [P] Configure Go linting with golangci-lint and formatting with gofmt
+- [x] T001 Create Go project structure with src/, tests/ directories and initialize go.mod
+- [x] T002 Install Go dependencies: cobra, yaml.v3, modernc.org/sqlite, viper, slog
+- [x] T003 [P] Configure Go linting with golangci-lint and formatting with gofmt
 
 ## Phase 3.2: Tests First (TDD) ⚠️ MUST COMPLETE BEFORE 3.3
 **CRITICAL: These tests MUST be written and MUST FAIL before ANY implementation**
 
 ### Contract Tests (CLI Interface)
-- [ ] T004 [P] Contract test for `md-index index` command in tests/contract/index_command_test.go
-- [ ] T005 [P] Contract test for `md-index query` command in tests/contract/query_command_test.go  
-- [ ] T006 [P] Contract test for `md-index info` command in tests/contract/info_command_test.go
+- [x] T004 [P] Contract test for `md-index index` command in tests/contract/index_command_test.go
+- [x] T005 [P] Contract test for `md-index query` command in tests/contract/query_command_test.go  
+- [x] T006 [P] Contract test for `md-index info` command in tests/contract/info_command_test.go
 
 ### Entity Tests (Data Model)
-- [ ] T007 [P] File entity tests with SQLite schema in tests/unit/file_model_test.go
-- [ ] T008 [P] Metadata entity tests with relationships in tests/unit/metadata_model_test.go
+- [x] T007 [P] File entity tests with SQLite schema in tests/unit/file_test.go
+- [x] T008 [P] Metadata entity tests with relationships in tests/unit/metadata_test.go
 
 ### Integration Tests (Quickstart Scenarios)
-- [ ] T009 [P] Basic indexing and querying scenario in tests/integration/basic_workflow_test.go
-- [ ] T010 [P] Edge case handling scenario in tests/integration/edge_cases_test.go
-- [ ] T011 [P] Output format validation scenario in tests/integration/output_formats_test.go
+- [x] T009 [P] Basic indexing and querying scenario in tests/integration/basic_workflow_test.go
+- [x] T010 [P] Edge case handling scenario in tests/integration/edge_cases_test.go
+- [x] T011 [P] Output format validation scenario in tests/integration/output_formats_test.go
 
 ## Phase 3.3: Core Implementation (ONLY after tests are failing)
 
 ### Database Layer
-- [ ] T012 SQLite database initialization and schema creation in src/database/schema.go
-- [ ] T013 Database connection management and migrations in src/database/connection.go
+- [x] T012 SQLite database initialization and schema creation in src/database/schema.go
+- [x] T013 Database connection management and migrations in src/database/connection.go
 
 ### Models (Entities)
-- [ ] T014 [P] File model with SQLite operations in src/models/file.go
-- [ ] T015 [P] Metadata model with relationship handling in src/models/metadata.go
+- [x] T014 [P] File model with SQLite operations in src/models/file.go
+- [x] T015 [P] Metadata model with relationship handling in src/models/metadata.go
 
 ### Services (Business Logic)
-- [ ] T016 YAML frontmatter parsing service in src/services/parser.go
-- [ ] T017 File system indexing service in src/services/indexer.go
-- [ ] T018 Query engine service with colon syntax support in src/services/query.go
+- [x] T016 YAML frontmatter parsing service in src/services/parser.go
+- [x] T017 File system indexing service in src/services/indexer.go
+- [x] T018 Query engine service with colon syntax support in src/services/query.go
 
 ### CLI Commands
-- [ ] T019 Index command implementation in src/cli/index.go
-- [ ] T020 Query command implementation in src/cli/query.go
-- [ ] T021 Info command implementation in src/cli/info.go
-- [ ] T022 Root CLI application with cobra setup in src/cli/root.go
+- [x] T019 Index command implementation in src/cli/index.go
+- [x] T020 Query command implementation in src/cli/query.go
+- [x] T021 Info command implementation in src/cli/info.go
+- [x] T022 Root CLI application with cobra setup in src/cli/root.go
 
 ## Phase 3.4: Integration
 
-- [ ] T023 Connect indexer service to database models in src/services/indexer.go
-- [ ] T024 Integrate YAML parser with file system scanning
-- [ ] T025 Wire CLI commands to business services
-- [ ] T026 Add structured logging with slog throughout application
+- [x] T023 Connect indexer service to database models in src/services/indexer.go
+- [x] T024 Integrate YAML parser with file system scanning
+- [x] T025 Wire CLI commands to business services
+- [x] T026 Add structured logging with slog throughout application
 - [ ] T027 Implement graceful error handling and recovery
 - [ ] T028 Add configuration management with viper
 
