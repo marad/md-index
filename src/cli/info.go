@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -84,15 +83,7 @@ func runInfoCommand(cmd *cobra.Command, args []string) error {
 	}
 
 	// Initialize database connection
-	dbPath := viper.GetString("database.path")
-	if dbPath == "" {
-		// Default to .md-index.db in home directory
-		homeDir, err := os.UserHomeDir()
-		if err != nil {
-			homeDir = "."
-		}
-		dbPath = filepath.Join(homeDir, ".md-index.db")
-	}
+	dbPath := getDatabasePath()
 
 	// Check if database exists
 	if _, err := os.Stat(dbPath); os.IsNotExist(err) {

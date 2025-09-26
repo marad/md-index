@@ -87,7 +87,7 @@ More content.`,
 				require.NoError(t, err)
 
 				// Test indexing malformed files
-				cmd := exec.Command("md-index", "index", tempDir)
+				cmd := exec.Command("md-index", "index", tempDir, "--db-dir", tempDir)
 				output, err := cmd.CombinedOutput()
 
 				// Should not crash - either succeed or fail gracefully
@@ -96,9 +96,12 @@ More content.`,
 					assert.Contains(t, string(output), "error",
 						"Expected error message for %s", tc.name)
 				} else {
-					// If it succeeds, should be indexed somehow
-					assert.Contains(t, string(output), "indexed",
-						"Expected success message for %s", tc.name)
+					// If it succeeds, should show completion message
+					outputStr := string(output)
+					assert.True(t,
+						strings.Contains(outputStr, "Indexing completed") ||
+							strings.Contains(outputStr, "Files processed"),
+						"Expected success message for %s, got: %s", tc.name, outputStr)
 				}
 			})
 		}
@@ -124,7 +127,7 @@ This file will be made unreadable.`
 			require.NoError(t, err)
 			defer os.Chmod(unreadableFile, 0644) // cleanup
 
-			cmd := exec.Command("md-index", "index", tempDir)
+			cmd := exec.Command("md-index", "index", "--db-dir", tempDir, tempDir)
 			output, err := cmd.CombinedOutput()
 
 			// Should handle permission error gracefully
@@ -157,7 +160,7 @@ This file will be made unreadable.`
 			require.NoError(t, err)
 			defer os.Chmod(unreadableDir, 0755) // cleanup
 
-			cmd := exec.Command("md-index", "index", tempDir)
+			cmd := exec.Command("md-index", "index", tempDir, "--db-dir", tempDir)
 			output, err := cmd.CombinedOutput()
 
 			// Should handle directory permission error gracefully
@@ -183,7 +186,7 @@ This file will be made unreadable.`
 			require.NoError(t, err)
 
 			// Try to create database in read-only directory
-			cmd := exec.Command("md-index", "index", "--db", filepath.Join(readOnlyDir, "index.db"), testFile)
+			cmd := exec.Command("md-index", "index", "--db-dir", readOnlyDir, testFile)
 			output, err := cmd.CombinedOutput()
 
 			// Should fail with permission error
@@ -212,7 +215,7 @@ This file will be made unreadable.`
 			err := os.WriteFile(largeFile, []byte(largeFrontmatter.String()), 0644)
 			require.NoError(t, err)
 
-			cmd := exec.Command("md-index", "index", largeFile)
+			cmd := exec.Command("md-index", "index", largeFile, "--db-dir", tempDir)
 			output, err := cmd.CombinedOutput()
 
 			// Should handle large frontmatter (either succeed or fail gracefully with size limit)
@@ -225,8 +228,12 @@ This file will be made unreadable.`
 						strings.Contains(outputStr, "memory"),
 					"Should report size-related error for large frontmatter")
 			} else {
-				// If successful, should be indexed
-				assert.Contains(t, string(output), "indexed")
+				// If successful, should show completion message
+				outputStr := string(output)
+				assert.True(t,
+					strings.Contains(outputStr, "Indexing completed") ||
+						strings.Contains(outputStr, "Files processed"),
+					"Expected completion message, got: %s", outputStr)
 			}
 		})
 
@@ -245,7 +252,7 @@ This file will be made unreadable.`
 			err := os.WriteFile(largeFile, []byte(largeContent.String()), 0644)
 			require.NoError(t, err)
 
-			cmd := exec.Command("md-index", "index", largeFile)
+			cmd := exec.Command("md-index", "index", largeFile, "--db-dir", tempDir)
 			output, err := cmd.CombinedOutput()
 
 			// Should handle large files (content shouldn't matter, only frontmatter is indexed)
@@ -255,7 +262,11 @@ This file will be made unreadable.`
 					"Should report file size issue")
 			} else {
 				// Should succeed since we only process frontmatter
-				assert.Contains(t, string(output), "indexed")
+				outputStr := string(output)
+				assert.True(t,
+					strings.Contains(outputStr, "Indexing completed") ||
+						strings.Contains(outputStr, "Files processed"),
+					"Expected completion message, got: %s", outputStr)
 			}
 		})
 	})
@@ -284,7 +295,7 @@ Content for file %d.`, i, i, i)
 			go func(id int) {
 				defer wg.Done()
 
-				cmd := exec.Command("md-index", "index", tempDir)
+				cmd := exec.Command("md-index", "index", tempDir, "--db-dir", tempDir)
 				_, err := cmd.CombinedOutput()
 				results <- err
 			}(i)
@@ -322,7 +333,7 @@ Content for file %d.`, i, i, i)
 			go func(id int) {
 				defer wg.Done()
 
-				cmd := exec.Command("md-index", "query", "category:test")
+				cmd := exec.Command("md-index", "query", "--db-dir", tempDir, "category:test")
 				output, err := cmd.CombinedOutput()
 				if err == nil && !strings.Contains(string(output), "Concurrent Test File") {
 					err = fmt.Errorf("query didn't return expected results")
@@ -354,16 +365,17 @@ Test content.`
 		require.NoError(t, err)
 
 		// First, create a proper database
-		cmd := exec.Command("md-index", "index", "--db", dbPath, testFile)
+		cmd := exec.Command("md-index", "index", "--db-dir", tempDir, testFile)
 		_, err = cmd.CombinedOutput()
 		// May fail since md-index doesn't exist yet, but that's expected in TDD
 
 		// Corrupt the database by writing garbage to it
+		dbPath = filepath.Join(tempDir, ".md-index.db")
 		err = os.WriteFile(dbPath, []byte("This is not a valid SQLite database file"), 0644)
 		require.NoError(t, err)
 
 		// Try to query the corrupted database
-		cmd = exec.Command("md-index", "query", "--db", dbPath, "title:Corruption")
+		cmd = exec.Command("md-index", "query", "--db-dir", tempDir, "title:Corruption")
 		output, err := cmd.CombinedOutput()
 
 		// Should handle corruption gracefully
@@ -378,7 +390,7 @@ Test content.`
 		}
 
 		// Try to reindex with corrupted database (should recreate or recover)
-		cmd = exec.Command("md-index", "index", "--db", dbPath, "--force", testFile)
+		cmd = exec.Command("md-index", "index", "--db-dir", tempDir, "--force", testFile)
 		output, err = cmd.CombinedOutput()
 
 		// Should either recreate database or report clear error
@@ -443,7 +455,7 @@ Edge case content.`,
 				require.NoError(t, err)
 
 				// Test indexing unicode files
-				cmd := exec.Command("md-index", "index", filePath)
+				cmd := exec.Command("md-index", "index", "--db-dir", tempDir, filePath)
 				output, err := cmd.CombinedOutput()
 
 				// Should handle unicode gracefully
@@ -456,12 +468,16 @@ Edge case content.`,
 							strings.Contains(outputStr, "utf"),
 						"Should not fail due to unicode issues: %s", outputStr)
 				} else {
-					assert.Contains(t, string(output), "indexed")
+					outputStr := string(output)
+					assert.True(t,
+						strings.Contains(outputStr, "Indexing completed") ||
+							strings.Contains(outputStr, "Files processed"),
+						"Expected indexing completion message: %s", outputStr)
 				}
 
 				// Test querying unicode content
 				if tc.name == "unicode_filename" {
-					cmd = exec.Command("md-index", "query", "author:José")
+					cmd = exec.Command("md-index", "query", "--db-dir", tempDir, "author:José")
 					output, err = cmd.CombinedOutput()
 					// Should be able to search unicode content
 					if err == nil {
@@ -473,8 +489,6 @@ Edge case content.`,
 	})
 
 	t.Run("DatabaseLockingAndRecovery", func(t *testing.T) {
-		dbPath := filepath.Join(tempDir, "locking_test.db")
-
 		// Create test file
 		testFile := filepath.Join(tempDir, "locking_test.md")
 		content := `---
@@ -485,7 +499,7 @@ Test content.`
 		require.NoError(t, err)
 
 		// Simulate database being locked by creating a long-running operation
-		cmd1 := exec.Command("md-index", "index", "--db", dbPath, testFile)
+		cmd1 := exec.Command("md-index", "index", "--db-dir", tempDir, testFile)
 
 		// Start first command but don't wait for it
 		err = cmd1.Start()
@@ -493,7 +507,7 @@ Test content.`
 			// While first command is running, try second command
 			time.Sleep(100 * time.Millisecond) // Brief delay
 
-			cmd2 := exec.Command("md-index", "index", "--db", dbPath, testFile)
+			cmd2 := exec.Command("md-index", "index", "--db-dir", tempDir, testFile)
 			output2, err2 := cmd2.CombinedOutput()
 
 			// Second command should either wait and succeed, or fail gracefully
@@ -533,7 +547,7 @@ Content for file number %d.`, i, i, i)
 
 		// Test indexing many files
 		start := time.Now()
-		cmd := exec.Command("md-index", "index", manyFilesDir)
+		cmd := exec.Command("md-index", "index", "--db-dir", tempDir, manyFilesDir)
 		output, err := cmd.CombinedOutput()
 		duration := time.Since(start)
 
@@ -553,7 +567,7 @@ Content for file number %d.`, i, i, i)
 		}
 
 		// Test querying with many results
-		cmd = exec.Command("md-index", "query", "category:bulk_test", "--limit", "50")
+		cmd = exec.Command("md-index", "query", "--db-dir", tempDir, "category:bulk_test", "--limit", "50")
 		output, err = cmd.CombinedOutput()
 
 		if err == nil {

@@ -90,15 +90,7 @@ func runIndexCommand(cmd *cobra.Command, args []string) error {
 	)
 
 	// Initialize database with error recovery
-	dbPath := viper.GetString("database.path")
-	if dbPath == "" {
-		// Default to .md-index.db in home directory
-		homeDir, err := os.UserHomeDir()
-		if err != nil {
-			homeDir = "."
-		}
-		dbPath = filepath.Join(homeDir, ".md-index.db")
-	}
+	dbPath := getDatabasePath()
 
 	conn, err := database.Connect(dbPath)
 	if err != nil {
