@@ -1,0 +1,28 @@
+# md-index configuration file
+database:
+  path: "./custom.db"
+  timeout: "60s"
+
+index:
+  recursive: true
+  pattern: "*.md"
+  workers: 8
+  force: false
+  max_file_size: "20MB"
+  skip_hidden: true
+  follow_symlinks: false
+
+query:
+  limit: 50
+  offset: 0
+  format: "table"
+  paths_only: false
+  metadata: true
+
+output:
+  color: "always"
+  pager: "less"
+
+log:
+  level: "debug"
+  format: "json"

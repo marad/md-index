@@ -13,6 +13,7 @@ import (
 	"github.com/spf13/viper"
 
 	"md-index/src/database"
+	"md-index/src/utils"
 )
 
 var infoCmd = &cobra.Command{
@@ -74,6 +75,14 @@ type FileSizeStats struct {
 func runInfoCommand(cmd *cobra.Command, args []string) error {
 	logger := slog.Default()
 
+	// Validate output format
+	if !isValidInfoFormat(infoFormat) {
+		appErr := utils.ValidationError("format", infoFormat, "unsupported output format").
+			WithRecovery("Use one of: table, json")
+		utils.HandleError(appErr, logger)
+		return appErr
+	}
+
 	// Initialize database connection
 	dbPath := viper.GetString("database.path")
 	if dbPath == "" {
@@ -87,23 +96,76 @@ func runInfoCommand(cmd *cobra.Command, args []string) error {
 
 	// Check if database exists
 	if _, err := os.Stat(dbPath); os.IsNotExist(err) {
-		return fmt.Errorf("database not found at %s. Run 'md-index index' first", dbPath)
+		appErr := utils.FileSystemError(dbPath, "access database", err).
+			WithRecovery("Run 'md-index index' first to create and populate the database")
+		utils.HandleError(appErr, logger)
+		return appErr
 	}
 
 	conn, err := database.Connect(dbPath)
 	if err != nil {
-		return fmt.Errorf("failed to connect to database: %w", err)
-	}
-	defer conn.Close()
+		appErr := utils.DatabaseError("connect", err).
+			WithRecovery("Check database file permissions and ensure it's not corrupted")
+		utils.HandleError(appErr, logger)
 
-	// Gather database information
+		// Attempt recovery
+		if recoveryErr := utils.AttemptRecovery(appErr, logger); recoveryErr == nil {
+			// Retry connection
+			conn, err = database.Connect(dbPath)
+			if err != nil {
+				utils.HandleError(utils.DatabaseError("connect after recovery", err), logger)
+				return err
+			}
+		} else {
+			return appErr
+		}
+	}
+	defer func() {
+		if closeErr := conn.Close(); closeErr != nil {
+			utils.HandleError(utils.DatabaseError("close connection", closeErr), logger)
+		}
+	}()
+
+	// Check database health
+	if err := conn.IsHealthy(); err != nil {
+		appErr := utils.DatabaseError("health check", err).
+			WithRecovery("Try running 'md-index index --force' to rebuild the database")
+		utils.HandleError(appErr, logger)
+		return appErr
+	}
+
+	// Gather database information with error handling
 	info, err := gatherDatabaseInfo(conn, dbPath, logger)
 	if err != nil {
-		return fmt.Errorf("failed to gather database information: %w", err)
+		appErr := utils.DatabaseError("gather database info", err)
+		utils.HandleError(appErr, logger)
+		return appErr
 	}
 
 	// Output results based on format
-	switch infoFormat {
+	if err := outputDatabaseInfo(info, infoFormat); err != nil {
+		appErr := utils.ClassifyError(err, fmt.Sprintf("outputting info in %s format", infoFormat))
+		utils.HandleError(appErr, logger)
+		return appErr
+	}
+
+	return nil
+}
+
+// isValidInfoFormat checks if the info output format is supported
+func isValidInfoFormat(format string) bool {
+	validFormats := []string{"table", "json"}
+	for _, valid := range validFormats {
+		if format == valid {
+			return true
+		}
+	}
+	return false
+}
+
+// outputDatabaseInfo outputs database info in the specified format
+func outputDatabaseInfo(info *DatabaseInfo, format string) error {
+	switch format {
 	case "json":
 		return outputInfoJSON(info)
 	case "table":
@@ -295,7 +357,7 @@ func outputInfoTable(info *DatabaseInfo) error {
 	fmt.Printf("Files with Metadata: %d\n", info.FilesWithMeta)
 	if info.TotalFiles > 0 {
 		percentage := float64(info.FilesWithMeta) * 100.0 / float64(info.TotalFiles)
-		fmt.Printf("Files with Metadata: %.1f%%\n", percentage)
+		fmt.Printf("Coverage: %.1f%%\n", percentage)
 	}
 	fmt.Println()
 

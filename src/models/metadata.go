@@ -31,7 +31,7 @@ type Metadata struct {
 }
 
 // NewMetadata creates a new Metadata instance
-func NewMetadata(fileID int64, key string, value interface{}) (*Metadata, error) {
+func NewMetadata(fileID int64, key string, value any) (*Metadata, error) {
 	if key == "" {
 		return nil, fmt.Errorf("metadata key cannot be empty")
 	}
@@ -51,7 +51,7 @@ func NewMetadata(fileID int64, key string, value interface{}) (*Metadata, error)
 }
 
 // SetValue sets the value and determines its type
-func (m *Metadata) SetValue(value interface{}) error {
+func (m *Metadata) SetValue(value any) error {
 	if value == nil {
 		m.Value = ""
 		m.ValueType = ValueTypeString
@@ -71,14 +71,14 @@ func (m *Metadata) SetValue(value interface{}) error {
 	case bool:
 		m.Value = strconv.FormatBool(v)
 		m.ValueType = ValueTypeBoolean
-	case []interface{}, []string, []int, []float64, []bool:
+	case []any, []string, []int, []float64, []bool:
 		jsonData, err := json.Marshal(v)
 		if err != nil {
 			return fmt.Errorf("failed to serialize array value: %w", err)
 		}
 		m.Value = string(jsonData)
 		m.ValueType = ValueTypeArray
-	case map[interface{}]interface{}, map[string]interface{}:
+	case map[any]any, map[string]any:
 		jsonData, err := json.Marshal(v)
 		if err != nil {
 			return fmt.Errorf("failed to serialize object value: %w", err)
@@ -99,7 +99,7 @@ func (m *Metadata) SetValue(value interface{}) error {
 }
 
 // GetValue deserializes the stored value back to its original type
-func (m *Metadata) GetValue() (interface{}, error) {
+func (m *Metadata) GetValue() (any, error) {
 	switch m.ValueType {
 	case ValueTypeString:
 		return m.Value, nil
@@ -120,14 +120,14 @@ func (m *Metadata) GetValue() (interface{}, error) {
 		}
 		return boolVal, nil
 	case ValueTypeArray:
-		var arrayVal interface{}
+		var arrayVal any
 		err := json.Unmarshal([]byte(m.Value), &arrayVal)
 		if err != nil {
 			return nil, fmt.Errorf("failed to deserialize array: %w", err)
 		}
 		return arrayVal, nil
 	case ValueTypeObject:
-		var objectVal interface{}
+		var objectVal any
 		err := json.Unmarshal([]byte(m.Value), &objectVal)
 		if err != nil {
 			return nil, fmt.Errorf("failed to deserialize object: %w", err)
@@ -233,7 +233,7 @@ func (r *MetadataRepository) DeleteByFileID(fileID int64) error {
 }
 
 // UpsertForFile replaces all metadata for a file with new metadata
-func (r *MetadataRepository) UpsertForFile(fileID int64, metadataMap map[string]interface{}) error {
+func (r *MetadataRepository) UpsertForFile(fileID int64, metadataMap map[string]any) error {
 	// Start transaction for atomic operation
 	tx, err := r.db.Begin()
 	if err != nil {
@@ -408,21 +408,21 @@ func (r *MetadataRepository) GetTopKeys(limit int) (map[string]int64, error) {
 
 // MetadataCollection represents a collection of metadata for a file
 type MetadataCollection struct {
-	FileID   int64                  `json:"file_id"`
-	Metadata map[string]interface{} `json:"metadata"`
+	FileID   int64          `json:"file_id"`
+	Metadata map[string]any `json:"metadata"`
 }
 
 // NewMetadataCollection creates a new MetadataCollection
 func NewMetadataCollection(fileID int64) *MetadataCollection {
 	return &MetadataCollection{
 		FileID:   fileID,
-		Metadata: make(map[string]interface{}),
+		Metadata: make(map[string]any),
 	}
 }
 
 // ToMap converts metadata list to a map for easier access
-func ToMap(metadataList []*Metadata) (map[string]interface{}, error) {
-	result := make(map[string]interface{})
+func ToMap(metadataList []*Metadata) (map[string]any, error) {
+	result := make(map[string]any)
 
 	for _, m := range metadataList {
 		value, err := m.GetValue()
@@ -436,7 +436,7 @@ func ToMap(metadataList []*Metadata) (map[string]interface{}, error) {
 }
 
 // DetectValueType determines the ValueType of a Go value
-func DetectValueType(value interface{}) ValueType {
+func DetectValueType(value any) ValueType {
 	if value == nil {
 		return ValueTypeString
 	}

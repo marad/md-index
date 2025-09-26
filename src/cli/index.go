@@ -13,6 +13,7 @@ import (
 
 	"md-index/src/database"
 	"md-index/src/services"
+	"md-index/src/utils"
 )
 
 var indexCmd = &cobra.Command{
@@ -57,17 +58,27 @@ func runIndexCommand(cmd *cobra.Command, args []string) error {
 	// Resolve to absolute path
 	absDir, err := filepath.Abs(directory)
 	if err != nil {
-		return fmt.Errorf("failed to resolve directory path: %w", err)
+		appErr := utils.FileSystemError(directory, "resolve path", err)
+		utils.HandleError(appErr, logger)
+		return appErr
 	}
 
 	// Check if directory exists
 	if stat, err := os.Stat(absDir); err != nil {
 		if os.IsNotExist(err) {
-			return fmt.Errorf("directory does not exist: %s", absDir)
+			appErr := utils.FileSystemError(absDir, "access directory", err).
+				WithRecovery("Verify the directory path exists")
+			utils.HandleError(appErr, logger)
+			return appErr
 		}
-		return fmt.Errorf("failed to access directory: %w", err)
+		appErr := utils.FileSystemError(absDir, "stat directory", err)
+		utils.HandleError(appErr, logger)
+		return appErr
 	} else if !stat.IsDir() {
-		return fmt.Errorf("path is not a directory: %s", absDir)
+		appErr := utils.ValidationError("directory", absDir, "path is not a directory").
+			WithRecovery("Provide a valid directory path")
+		utils.HandleError(appErr, logger)
+		return appErr
 	}
 
 	logger.Info("Starting indexing operation",
@@ -78,7 +89,7 @@ func runIndexCommand(cmd *cobra.Command, args []string) error {
 		"force", indexForce,
 	)
 
-	// Initialize database
+	// Initialize database with error recovery
 	dbPath := viper.GetString("database.path")
 	if dbPath == "" {
 		// Default to .md-index.db in home directory
@@ -91,13 +102,34 @@ func runIndexCommand(cmd *cobra.Command, args []string) error {
 
 	conn, err := database.Connect(dbPath)
 	if err != nil {
-		return fmt.Errorf("failed to connect to database: %w", err)
+		appErr := utils.DatabaseError("connect", err).
+			WithRecovery("Check database file permissions and disk space")
+		utils.HandleError(appErr, logger)
+
+		// Attempt recovery
+		if recoveryErr := utils.AttemptRecovery(appErr, logger); recoveryErr == nil {
+			// Retry connection after recovery
+			conn, err = database.Connect(dbPath)
+			if err != nil {
+				utils.HandleError(utils.DatabaseError("connect after recovery", err), logger)
+				return err
+			}
+		} else {
+			return appErr
+		}
 	}
-	defer conn.Close()
+	defer func() {
+		if closeErr := conn.Close(); closeErr != nil {
+			utils.HandleError(utils.DatabaseError("close connection", closeErr), logger)
+		}
+	}()
 
 	// Initialize database schema
 	if err := database.InitializeSchema(conn.DB); err != nil {
-		return fmt.Errorf("failed to initialize database: %w", err)
+		appErr := utils.DatabaseError("initialize schema", err).
+			WithRecovery("Try deleting the database file and re-running the command")
+		utils.HandleError(appErr, logger)
+		return appErr
 	}
 
 	// Create indexing service with config
@@ -108,15 +140,38 @@ func runIndexCommand(cmd *cobra.Command, args []string) error {
 
 	indexer := services.NewIndexer(conn.DB, config, logger)
 
-	// Start indexing
+	// Start indexing with recovery handling
 	startTime := time.Now()
 	stats, err := indexer.IndexDirectory(absDir)
 	if err != nil {
-		return fmt.Errorf("indexing failed: %w", err)
+		appErr := utils.ClassifyError(err, fmt.Sprintf("indexing directory %s", absDir))
+		utils.HandleError(appErr, logger)
+
+		// For indexing errors, we can show partial results if available
+		if stats != nil {
+			logger.Info("Showing partial indexing results due to error")
+			showIndexingResults(stats, time.Since(startTime))
+		}
+
+		return appErr
 	}
 
 	duration := time.Since(startTime)
+	showIndexingResults(stats, duration)
 
+	// Show database statistics
+	if viper.GetBool("verbose") {
+		err = showDatabaseStats(conn.DB)
+		if err != nil {
+			utils.HandleError(utils.DatabaseError("show stats", err), logger)
+		}
+	}
+
+	return nil
+}
+
+// showIndexingResults displays the results of indexing operation
+func showIndexingResults(stats *services.IndexResult, duration time.Duration) {
 	// Display results
 	fmt.Printf("\nIndexing completed in %v\n", duration)
 	fmt.Printf("Files processed: %d\n", stats.ProcessedFiles)
@@ -132,16 +187,6 @@ func runIndexCommand(cmd *cobra.Command, args []string) error {
 			}
 		}
 	}
-
-	// Show database statistics
-	if viper.GetBool("verbose") {
-		err = showDatabaseStats(conn.DB)
-		if err != nil {
-			logger.Warn("Failed to show database statistics", "error", err)
-		}
-	}
-
-	return nil
 }
 
 // showDatabaseStats shows statistics about the database

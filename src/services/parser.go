@@ -28,10 +28,10 @@ func NewParser() *Parser {
 
 // ParseResult contains the result of parsing a file
 type ParseResult struct {
-	HasFrontmatter bool                   `json:"has_frontmatter"`
-	Metadata       map[string]interface{} `json:"metadata"`
-	Content        string                 `json:"content,omitempty"`
-	Error          error                  `json:"error,omitempty"`
+	HasFrontmatter bool           `json:"has_frontmatter"`
+	Metadata       map[string]any `json:"metadata"`
+	Content        string         `json:"content,omitempty"`
+	Error          error          `json:"error,omitempty"`
 }
 
 // ParseFile reads a file and extracts YAML frontmatter
@@ -111,7 +111,7 @@ func (p *Parser) parseLines(lines []string) *ParseResult {
 
 	// Parse YAML content
 	yamlContent := strings.Join(yamlLines, "\n")
-	metadata := make(map[string]interface{})
+	metadata := make(map[string]any)
 
 	if strings.TrimSpace(yamlContent) != "" {
 		if err := yaml.Unmarshal([]byte(yamlContent), &metadata); err != nil {
@@ -143,7 +143,7 @@ func (p *Parser) ValidateFrontmatter(content string) error {
 }
 
 // ExtractMetadataOnly extracts only metadata without content
-func (p *Parser) ExtractMetadataOnly(filePath string) (map[string]interface{}, error) {
+func (p *Parser) ExtractMetadataOnly(filePath string) (map[string]any, error) {
 	result := p.ParseFile(filePath)
 	if result.Error != nil {
 		return nil, result.Error
@@ -248,7 +248,7 @@ func (p *Parser) ParseMultipleFiles(filePaths []string) *ParseResults {
 }
 
 // CleanMetadataValue cleans and normalizes metadata values
-func CleanMetadataValue(value interface{}) interface{} {
+func CleanMetadataValue(value any) any {
 	switch v := value.(type) {
 	case string:
 		// Trim whitespace and normalize empty strings
@@ -257,9 +257,9 @@ func CleanMetadataValue(value interface{}) interface{} {
 			return nil
 		}
 		return cleaned
-	case []interface{}:
+	case []any:
 		// Clean array elements
-		var cleanedArray []interface{}
+		var cleanedArray []any
 		for _, item := range v {
 			if cleaned := CleanMetadataValue(item); cleaned != nil {
 				cleanedArray = append(cleanedArray, cleaned)
@@ -269,9 +269,9 @@ func CleanMetadataValue(value interface{}) interface{} {
 			return nil
 		}
 		return cleanedArray
-	case map[interface{}]interface{}:
+	case map[any]any:
 		// Clean map values and convert keys to strings
-		cleanedMap := make(map[string]interface{})
+		cleanedMap := make(map[string]any)
 		for key, val := range v {
 			keyStr := fmt.Sprintf("%v", key)
 			if cleaned := CleanMetadataValue(val); cleaned != nil {
@@ -282,9 +282,9 @@ func CleanMetadataValue(value interface{}) interface{} {
 			return nil
 		}
 		return cleanedMap
-	case map[string]interface{}:
+	case map[string]any:
 		// Clean map values
-		cleanedMap := make(map[string]interface{})
+		cleanedMap := make(map[string]any)
 		for key, val := range v {
 			if cleaned := CleanMetadataValue(val); cleaned != nil {
 				cleanedMap[key] = cleaned

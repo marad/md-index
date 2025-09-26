@@ -346,7 +346,7 @@ func (i *Indexer) processFile(job *fileJob) *fileProcessResult {
 	// Update metadata if file has frontmatter
 	if parseResult.HasFrontmatter && parseResult.Metadata != nil {
 		// Clean metadata values
-		cleanedMetadata := make(map[string]interface{})
+		cleanedMetadata := make(map[string]any)
 		for key, value := range parseResult.Metadata {
 			if cleaned := CleanMetadataValue(value); cleaned != nil {
 				cleanedMetadata[key] = cleaned

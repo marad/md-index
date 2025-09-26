@@ -14,6 +14,7 @@ import (
 
 	"md-index/src/database"
 	"md-index/src/services"
+	"md-index/src/utils"
 )
 
 var queryCmd = &cobra.Command{
@@ -68,12 +69,31 @@ func runQueryCommand(cmd *cobra.Command, args []string) error {
 	// Join args to form query string
 	queryString := strings.Join(args, " ")
 	if strings.TrimSpace(queryString) == "" {
-		return fmt.Errorf("empty query string")
+		appErr := utils.ValidationError("query", queryString, "empty query string").
+			WithRecovery("Provide a valid query. Use 'md-index query examples' for help")
+		utils.HandleError(appErr, logger)
+		return appErr
+	}
+
+	// Validate query syntax
+	if err := validateQuerySyntax(queryString); err != nil {
+		appErr := utils.ValidationError("query", queryString, err.Error()).
+			WithRecovery("Check query syntax. Use 'md-index query examples' for help")
+		utils.HandleError(appErr, logger)
+		return appErr
 	}
 
 	// Override format if paths-only is specified
 	if queryPath {
 		queryFormat = "paths"
+	}
+
+	// Validate output format
+	if !isValidFormat(queryFormat) {
+		appErr := utils.ValidationError("format", queryFormat, "unsupported output format").
+			WithRecovery("Use one of: table, json, csv, paths")
+		utils.HandleError(appErr, logger)
+		return appErr
 	}
 
 	// Initialize database connection
@@ -89,14 +109,43 @@ func runQueryCommand(cmd *cobra.Command, args []string) error {
 
 	// Check if database exists
 	if _, err := os.Stat(dbPath); os.IsNotExist(err) {
-		return fmt.Errorf("database not found at %s. Run 'md-index index' first", dbPath)
+		appErr := utils.FileSystemError(dbPath, "access database", err).
+			WithRecovery("Run 'md-index index' first to create and populate the database")
+		utils.HandleError(appErr, logger)
+		return appErr
 	}
 
 	conn, err := database.Connect(dbPath)
 	if err != nil {
-		return fmt.Errorf("failed to connect to database: %w", err)
+		appErr := utils.DatabaseError("connect", err).
+			WithRecovery("Check database file permissions and ensure it's not corrupted")
+		utils.HandleError(appErr, logger)
+
+		// Attempt recovery
+		if recoveryErr := utils.AttemptRecovery(appErr, logger); recoveryErr == nil {
+			// Retry connection
+			conn, err = database.Connect(dbPath)
+			if err != nil {
+				utils.HandleError(utils.DatabaseError("connect after recovery", err), logger)
+				return err
+			}
+		} else {
+			return appErr
+		}
 	}
-	defer conn.Close()
+	defer func() {
+		if closeErr := conn.Close(); closeErr != nil {
+			utils.HandleError(utils.DatabaseError("close connection", closeErr), logger)
+		}
+	}()
+
+	// Check database health
+	if err := conn.IsHealthy(); err != nil {
+		appErr := utils.DatabaseError("health check", err).
+			WithRecovery("Try running 'md-index index --force' to rebuild the database")
+		utils.HandleError(appErr, logger)
+		return appErr
+	}
 
 	// Create query engine
 	queryEngine := services.NewQueryEngine(conn.DB, logger)
@@ -107,14 +156,42 @@ func runQueryCommand(cmd *cobra.Command, args []string) error {
 		limit = 100 // Reasonable default
 	}
 
-	// Execute query
+	// Validate pagination parameters
+	if queryOffset < 0 {
+		appErr := utils.ValidationError("offset", queryOffset, "offset cannot be negative")
+		utils.HandleError(appErr, logger)
+		return appErr
+	}
+	if limit < 0 {
+		appErr := utils.ValidationError("limit", limit, "limit cannot be negative")
+		utils.HandleError(appErr, logger)
+		return appErr
+	}
+
+	// Execute query with error handling
 	results, err := queryEngine.ExecuteQuery(queryString, limit, queryOffset)
 	if err != nil {
-		return fmt.Errorf("query failed: %w", err)
+		appErr := utils.ClassifyError(err, fmt.Sprintf("executing query: %s", queryString))
+		if appErr.Type == utils.ErrorTypeValidation {
+			appErr = appErr.WithRecovery("Check your query syntax. Use 'md-index query examples' for help")
+		}
+		utils.HandleError(appErr, logger)
+		return appErr
 	}
 
 	// Display results based on format
-	switch queryFormat {
+	if err := outputResults(results, queryFormat); err != nil {
+		appErr := utils.ClassifyError(err, fmt.Sprintf("outputting results in %s format", queryFormat))
+		utils.HandleError(appErr, logger)
+		return appErr
+	}
+
+	return nil
+}
+
+// outputResults formats and outputs query results
+func outputResults(results *services.QueryResults, format string) error {
+	switch format {
 	case "json":
 		return outputJSON(results)
 	case "csv":
@@ -126,6 +203,31 @@ func runQueryCommand(cmd *cobra.Command, args []string) error {
 	default:
 		return outputTable(results)
 	}
+}
+
+// isValidFormat checks if the output format is supported
+func isValidFormat(format string) bool {
+	validFormats := []string{"table", "json", "csv", "paths"}
+	for _, valid := range validFormats {
+		if format == valid {
+			return true
+		}
+	}
+	return false
+}
+
+// validateQuerySyntax validates the query syntax and shows help if needed
+func validateQuerySyntax(queryString string) error {
+	if strings.TrimSpace(queryString) == "" {
+		return fmt.Errorf("empty query string")
+	}
+
+	// Check for common mistakes
+	if strings.Contains(queryString, "=") {
+		return fmt.Errorf("use ':' instead of '=' for key-value queries (e.g., 'author:John' not 'author=John')")
+	}
+
+	return nil
 }
 
 // outputJSON outputs results in JSON format
@@ -256,7 +358,7 @@ func outputTable(results *services.QueryResults) error {
 }
 
 // formatMetadata formats metadata for display
-func formatMetadata(metadata map[string]interface{}) string {
+func formatMetadata(metadata map[string]any) string {
 	if len(metadata) == 0 {
 		return "-"
 	}
@@ -275,20 +377,6 @@ func formatMetadata(metadata map[string]interface{}) string {
 		result = result[:57] + "..."
 	}
 	return result
-}
-
-// validateQuerySyntax validates the query syntax and shows help if needed
-func validateQuerySyntax(queryString string) error {
-	if strings.TrimSpace(queryString) == "" {
-		return fmt.Errorf("empty query string")
-	}
-
-	// Check for common mistakes
-	if strings.Contains(queryString, "=") {
-		return fmt.Errorf("use ':' instead of '=' for key-value queries (e.g., 'author:John' not 'author=John')")
-	}
-
-	return nil
 }
 
 // showQueryExamples shows example queries

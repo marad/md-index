@@ -22,10 +22,10 @@ type QueryCriteria struct {
 
 // QueryResult represents a file result with metadata
 type QueryResult struct {
-	Path         string                 `json:"path"`
-	LastModified time.Time              `json:"last_modified"`
-	Metadata     map[string]interface{} `json:"metadata"`
-	FileSize     *int64                 `json:"file_size,omitempty"`
+	Path         string         `json:"path"`
+	LastModified time.Time      `json:"last_modified"`
+	Metadata     map[string]any `json:"metadata"`
+	FileSize     *int64         `json:"file_size,omitempty"`
 }
 
 // QueryResults contains the results of a query operation
@@ -239,7 +239,7 @@ func (q *QueryEngine) executeQueryCriteria(criteria *QueryCriteria) ([]*QueryRes
 			result = &QueryResult{
 				Path:         path,
 				LastModified: time.Unix(lastModified, 0),
-				Metadata:     make(map[string]interface{}),
+				Metadata:     make(map[string]any),
 			}
 			if fileSize.Valid {
 				result.FileSize = &fileSize.Int64
@@ -250,7 +250,7 @@ func (q *QueryEngine) executeQueryCriteria(criteria *QueryCriteria) ([]*QueryRes
 		// Add metadata if present
 		if metadataKey.Valid && metadataValue.Valid {
 			// Deserialize value based on type
-			var value interface{}
+			var value any
 			metadata := &models.Metadata{
 				Key:       metadataKey.String,
 				Value:     metadataValue.String,
@@ -286,9 +286,9 @@ func (q *QueryEngine) executeQueryCriteria(criteria *QueryCriteria) ([]*QueryRes
 }
 
 // buildQuery constructs the SQL query based on criteria
-func (q *QueryEngine) buildQuery(criteria *QueryCriteria) (string, []interface{}) {
+func (q *QueryEngine) buildQuery(criteria *QueryCriteria) (string, []any) {
 	var whereConditions []string
-	var args []interface{}
+	var args []any
 
 	baseQuery := `
 		SELECT DISTINCT f.id, f.path, f.last_modified, f.file_size,
@@ -342,9 +342,9 @@ func (q *QueryEngine) buildQuery(criteria *QueryCriteria) (string, []interface{}
 }
 
 // buildCountQuery constructs a count query for pagination
-func (q *QueryEngine) buildCountQuery(criteria *QueryCriteria) (string, []interface{}) {
+func (q *QueryEngine) buildCountQuery(criteria *QueryCriteria) (string, []any) {
 	var whereConditions []string
-	var args []interface{}
+	var args []any
 
 	baseQuery := "SELECT COUNT(DISTINCT f.id) FROM files f"
 

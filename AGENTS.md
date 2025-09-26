@@ -1,28 +1,51 @@
 # md-index Development Guidelines
 
-Auto-generated from all feature plans. Last updated: 2025-09-25
+Auto-generated from all feature plans. Last updated: 2025-09-26
 
 ## Active Technologies
 - Go 1.21+ + cobra, yaml.v3, modernc.org/sqlite, viper, slog (stdlib) (001-create-cli-application)
-- SQLite database (001-create-cli-application)
+- SQLite database with modernc.org/sqlite (pure Go, no CGO)
+- Makefile-based build system with multi-platform support
+- Comprehensive test suite (unit, integration, contract tests)
 
 ## Project Structure
 ```
+cmd/md-index/           # Main application entry point
 src/
+  cli/                  # CLI commands and interface
+  database/            # Database connection and schema
+  models/              # Data models (File, Metadata)  
+  services/            # Business logic (indexer, parser, query)
+  utils/               # Utilities and helpers
 tests/
+  unit/                # Unit tests
+  integration/         # Integration tests
+  contract/            # CLI contract tests
 ```
 
 ## Commands
-go test
-go build -ldflags="-s -w" (for static binary)
+make build              # Standard build with version info
+make build-static       # Static binary (CGO_ENABLED=0)
+make build-all          # Multi-platform cross-compilation
+make dev               # Quick development build
+make test              # Run all tests
+make test-unit         # Unit tests only
+make lint              # Code quality checks
+make clean             # Clean build artifacts
 
-## Code Style
-Go 1.21+: Follow standard Go conventions, use gofmt
+## Build System
+- **Static Linking**: CGO_ENABLED=0 for dependency-free binaries
+- **Version Injection**: Build-time variables for version, commit, build time
+- **Multi-Platform**: darwin/linux/windows on amd64/arm64
+- **Optimization**: -ldflags="-s -w" for smaller binaries
 
 ## Recent Changes
-- 001-create-cli-application: Updated to Go 1.21+ implementation (from Rust)
-- 001-create-cli-application: Changed query syntax to use ':' instead of '=' (e.g. "author:John")
-- 001-create-cli-application: Added Go + cobra, yaml.v3, modernc.org/sqlite, viper, slog stack
+- Phase 3.4-3.5 Integration Complete: Unit tests fixed, build system implemented
+- Added comprehensive Makefile with 20+ build targets
+- Implemented version command with build-time variable injection
+- Fixed unit tests to match current model structure (9 test functions passing)
+- Added multi-platform build support (5 platform targets)
+- Enhanced viper configuration with file/env/flag support
 
 <!-- MANUAL ADDITIONS START -->
 ## CLI Query Syntax

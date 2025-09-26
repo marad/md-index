@@ -14,6 +14,11 @@ var (
 	cfgFile     string
 	verbose     bool
 	databaseDir string
+
+	// Build information (set by main.go)
+	buildVersion = "dev"
+	buildCommit  = "unknown"
+	buildTime    = "unknown"
 )
 
 // rootCmd represents the base command when called without any subcommands
@@ -36,7 +41,20 @@ Examples:
   md-index query tags                # Find files that have tags
   md-index query path:*.md           # Find all markdown files
   md-index info                      # Show database statistics`,
-	Version: "1.0.0",
+	Version: buildVersion,
+}
+
+// SetBuildInfo sets the build information from main.go
+func SetBuildInfo(version, commit, time string) {
+	buildVersion = version
+	buildCommit = commit
+	buildTime = time
+	rootCmd.Version = version
+}
+
+// GetBuildInfo returns the current build information
+func GetBuildInfo() (version, commit, time string) {
+	return buildVersion, buildCommit, buildTime
 }
 
 // Execute adds all child commands to the root command and sets flags appropriately.
@@ -64,6 +82,7 @@ func init() {
 	AddIndexCommand(rootCmd)
 	AddQueryCommand(rootCmd)
 	AddInfoCommand(rootCmd)
+	AddVersionCommand(rootCmd)
 }
 
 // initConfig reads in config file and ENV variables if set.
