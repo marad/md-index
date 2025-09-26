@@ -71,7 +71,7 @@ A single generic user runs the CLI tool in a directory. The tool scans all files
 - What happens when a file does not contain YAML frontmatter?
 - How does the system handle unreadable or corrupted files? Unreadable or corrupted files are skipped and a warning is logged.
 - What if multiple files have identical metadata? Each file is treated as unique by its path.
-- How does the tool handle very large directories?
+- How does the tool handle very large directories? System must scale efficiently without hard limits (performance validation covered in tasks.md:T031).
 
 ## Requirements _(mandatory)_
 
@@ -84,8 +84,8 @@ A single generic user runs the CLI tool in a directory. The tool scans all files
 - **FR-005**: System MUST return file paths and metadata for matching queries.
 - **FR-006**: System MUST handle files without YAML frontmatter gracefully (skip or warn).
 - **FR-007**: System MUST skip unreadable or corrupted files and log a warning.
-- **FR-008**: System MUST support queries by key (e.g., author, tags, date).
-- **FR-009**: System MUST provide clear output for query results.
+- **FR-008**: System MUST support queries by key using colon syntax (e.g., author:John, tags:python, path:*.md).
+- **FR-009**: System MUST provide clear, structured output for query results showing file paths and matching metadata.
 - **FR-010**: System MUST scale to handle large directories efficiently and MUST not impose a hard limit on directory size.
 - **FR-011**: System MUST support only a single generic user type.
 - **FR-012**: System MUST treat each file as unique by its path, even if metadata is identical.
@@ -94,7 +94,7 @@ A single generic user runs the CLI tool in a directory. The tool scans all files
 
 - **File**: Represents a file in the directory; attributes: path (unique identifier), YAML frontmatter metadata
 - **Index**: Represents the collection of metadata extracted from files; attributes: mapping of metadata keys to files, persisted in a SQLite database
-- **Query**: Represents a user request to find files by metadata; attributes: search criteria, result set
+- **Query**: Represents a user request to find files by metadata; attributes: search criteria, result set (implemented as part of query service in tasks.md:T018)
 
 ---
 

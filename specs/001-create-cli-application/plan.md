@@ -61,7 +61,7 @@ CLI tool that recursively scans directories for files with YAML frontmatter, ext
 
 **V. Documentation-Driven Architecture**: ✅ PASS - Created comprehensive design documents (data-model.md, contracts/, quickstart.md) with rationale for all decisions. System contracts explicitly defined.
 
-**VI. Static first**: ✅ PASS - Rust implementation with static linking confirmed in research.md. Single binary with minimal OS dependencies.
+**VI. Static first**: ✅ PASS - Go implementation with static linking (CGO_ENABLED=0) confirmed in research.md. Single binary with minimal OS dependencies.
 
 **Final Assessment**: All constitutional principles satisfied. Ready for Phase 2 planning.
 
