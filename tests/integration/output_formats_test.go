@@ -78,7 +78,7 @@ Just regular markdown content.`,
 	}
 
 	// Index the files first
-	indexCmd := exec.Command("md-index", "index", tempDir)
+	indexCmd := exec.Command("md-index", "index", tempDir, "--db-dir", tempDir)
 	_, err = indexCmd.CombinedOutput()
 	// Expected to fail in TDD - no implementation exists yet
 
@@ -117,6 +117,7 @@ Just regular markdown content.`,
 					args = append(args, tc.query)
 				}
 				args = append(args, tc.flags...)
+				args = append(args, "--db-dir", tempDir)
 
 				cmd := exec.Command("md-index", args...)
 				output, err := cmd.CombinedOutput()
@@ -183,7 +184,7 @@ Just regular markdown content.`,
 		}
 
 		t.Run("json_schema_validation", func(t *testing.T) {
-			cmd := exec.Command("md-index", "query", "category:technology", "--format", "json")
+			cmd := exec.Command("md-index", "query", "category:technology", "--format", "json", "--db-dir", tempDir)
 			output, err := cmd.CombinedOutput()
 
 			if err == nil {
@@ -250,6 +251,7 @@ Just regular markdown content.`,
 					args = append(args, tc.query)
 				}
 				args = append(args, tc.flags...)
+				args = append(args, "--db-dir", tempDir)
 
 				cmd := exec.Command("md-index", args...)
 				output, err := cmd.CombinedOutput()
@@ -321,7 +323,7 @@ Just regular markdown content.`,
 		}
 
 		t.Run("table_column_alignment", func(t *testing.T) {
-			cmd := exec.Command("md-index", "query", "", "--format", "table")
+			cmd := exec.Command("md-index", "query", "", "--format", "table", "--db-dir", tempDir)
 			output, err := cmd.CombinedOutput()
 
 			if err == nil {
@@ -386,6 +388,7 @@ Just regular markdown content.`,
 					args = append(args, tc.query)
 				}
 				args = append(args, tc.flags...)
+				args = append(args, "--db-dir", tempDir)
 
 				cmd := exec.Command("md-index", args...)
 				output, err := cmd.CombinedOutput()
@@ -428,10 +431,10 @@ Just regular markdown content.`,
 			// Test if default format matches explicit table format
 			// (This depends on implementation choice)
 
-			defaultCmd := exec.Command("md-index", "query", "category:technology")
+			defaultCmd := exec.Command("md-index", "query", "category:technology", "--db-dir", tempDir)
 			defaultOutput, defaultErr := defaultCmd.CombinedOutput()
 
-			tableCmd := exec.Command("md-index", "query", "category:technology", "--format", "table")
+			tableCmd := exec.Command("md-index", "query", "category:technology", "--format", "table", "--db-dir", tempDir)
 			tableOutput, tableErr := tableCmd.CombinedOutput()
 
 			// Both should succeed or fail together
@@ -449,7 +452,7 @@ Just regular markdown content.`,
 
 	t.Run("FormatErrorHandling", func(t *testing.T) {
 		t.Run("invalid_format", func(t *testing.T) {
-			cmd := exec.Command("md-index", "query", "title:test", "--format", "invalid")
+			cmd := exec.Command("md-index", "query", "title:test", "--format", "invalid", "--db-dir", tempDir)
 			output, err := cmd.CombinedOutput()
 
 			// Should handle invalid format gracefully
@@ -470,7 +473,7 @@ Just regular markdown content.`,
 
 			for _, format := range formats {
 				t.Run("format_"+format, func(t *testing.T) {
-					cmd := exec.Command("md-index", "query", "category:technology", "--format", format)
+					cmd := exec.Command("md-index", "query", "category:technology", "--format", format, "--db-dir", tempDir)
 					output, err := cmd.CombinedOutput()
 
 					// Should handle case variations gracefully (either accept or provide clear error)
@@ -495,7 +498,7 @@ Just regular markdown content.`,
 
 			for _, format := range formats {
 				t.Run("empty_results_"+format, func(t *testing.T) {
-					cmd := exec.Command("md-index", "query", "nonexistent:value", "--format", format)
+					cmd := exec.Command("md-index", "query", "nonexistent:value", "--format", format, "--db-dir", tempDir)
 					output, err := cmd.CombinedOutput()
 
 					if err == nil {
@@ -551,6 +554,7 @@ Just regular markdown content.`,
 					if fmt != "" {
 						args = append(args, "--format", fmt)
 					}
+					args = append(args, "--db-dir", tempDir)
 
 					cmd := exec.Command("md-index", args...)
 					output, err := cmd.CombinedOutput()
