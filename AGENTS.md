@@ -45,13 +45,15 @@ make clean             # Clean build artifacts
 - 002-add-the-ability: Added Go 1.25.1 + cobra (CLI), viper (config), modernc.org/sqlite (pure Go SQLite), slog (logging)
 - Phase 3.4-3.5 Integration Complete: Unit tests fixed, build system implemented
 - Added comprehensive Makefile with 20+ build targets
+- **Query Negation Feature**: Implemented `!` prefix syntax for excluding files from search results (2025-09-26)
 
 <!-- MANUAL ADDITIONS START -->
 ## CLI Query Syntax
 - Use colon syntax: `key:value` (not `key=value`)
 - Key existence: `key` (files that have the key)
 - Path patterns: `path:pattern`
-- Examples: `author:John`, `tags`, `path:*.md`
+- **Negation**: `!key` or `!key:value` (exclude files matching criteria)
+- Examples: `author:John`, `tags`, `path:*.md`, `!tag:draft`, `!path:*temp/*`
 
 ## Build Configuration
 - Static linking: `CGO_ENABLED=0 go build`

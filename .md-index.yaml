@@ -18,6 +18,11 @@ query:
   format: "table"
   paths_only: false
   metadata: true
+  # Query syntax supports negation with '!' prefix:
+  # Examples:
+  #   !tag:draft          - Exclude files with draft tag
+  #   tag:ready !path:archive/*  - Ready files not in archive
+  #   !published:false    - Files that aren't marked unpublished
 
 output:
   color: "always"

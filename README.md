@@ -46,6 +46,9 @@ md-index query author:"John Doe"
 # Find files with tags
 md-index query tags
 
+# Exclude draft files
+md-index query '!tag:draft'
+
 # Search with wildcards
 md-index query path:*.md
 
@@ -100,6 +103,7 @@ Flags:
 - **Field search**: `key:value` - Find files where key equals value
 - **Field existence**: `key` - Find files that have the specified key
 - **Path patterns**: `path:pattern` - Match file paths with wildcards
+- **Negation**: `!key` or `!key:value` - Exclude files matching criteria
 - **Text search**: `"search term"` - Search in content or values
 
 Examples:
@@ -109,6 +113,12 @@ md-index query author:"Jane Smith"
 
 # Find files with tags
 md-index query tags
+
+# Exclude draft files
+md-index query '!tag:draft'
+
+# Exclude files in temp directories
+md-index query '!path:*temp/*'
 
 # Find by multiple criteria  
 md-index query 'author:John AND tags:tutorial'

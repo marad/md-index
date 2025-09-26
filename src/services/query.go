@@ -16,8 +16,13 @@ type QueryCriteria struct {
 	ValueFilter     *string `json:"value_filter,omitempty"`      // Filter by metadata value
 	KeyExists       *string `json:"key_exists,omitempty"`        // Files that have specified key
 	FilePathPattern *string `json:"file_path_pattern,omitempty"` // Filter by file path pattern
-	Limit           int     `json:"limit,omitempty"`             // Maximum results
-	Offset          int     `json:"offset,omitempty"`            // Pagination offset
+	// Negation fields - same as above but for exclusion
+	NegateKeyFilter       *string `json:"negate_key_filter,omitempty"`        // Exclude by metadata key
+	NegateValueFilter     *string `json:"negate_value_filter,omitempty"`      // Exclude by metadata value
+	NegateKeyExists       *string `json:"negate_key_exists,omitempty"`        // Files that don't have specified key
+	NegateFilePathPattern *string `json:"negate_file_path_pattern,omitempty"` // Exclude by file path pattern
+	Limit                 int     `json:"limit,omitempty"`                    // Maximum results
+	Offset                int     `json:"offset,omitempty"`                   // Pagination offset
 }
 
 // QueryResult represents a file result with metadata
@@ -66,6 +71,9 @@ func NewQueryEngine(db *sql.DB, logger *slog.Logger) *QueryEngine {
 // - key:value - Files with metadata key matching exact value
 // - key - Files that have the specified metadata key
 // - path:pattern - Files with path matching glob pattern
+// - !key:value - Files without metadata key matching exact value (negation)
+// - !key - Files that don't have the specified metadata key (negation)
+// - !path:pattern - Files with path NOT matching glob pattern (negation)
 // - * - All files
 func (q *QueryEngine) ParseQuery(queryString string) (*QueryCriteria, error) {
 	queryString = strings.TrimSpace(queryString)
@@ -90,14 +98,35 @@ func (q *QueryEngine) ParseQuery(queryString string) (*QueryCriteria, error) {
 	for _, part := range parts {
 		part = strings.TrimSpace(part)
 
+		// Check for negation prefix
+		isNegated := strings.HasPrefix(part, "!")
+		if isNegated {
+			part = part[1:] // Remove the "!" prefix
+
+			// Validate negation syntax
+			if part == "" {
+				return nil, fmt.Errorf("invalid negation syntax: '!' must be followed by search criteria")
+			}
+
+			// Check for double negation (!!something)
+			if strings.HasPrefix(part, "!") {
+				return nil, fmt.Errorf("invalid negation syntax: double negation '!!%s' is not supported", part[1:])
+			}
+		}
+
 		if strings.Contains(part, ":") {
 			// key:value or path:pattern format
 			colonIndex := strings.Index(part, ":")
 			key := part[:colonIndex]
 			value := part[colonIndex+1:]
 
-			if key == "" || value == "" {
-				return nil, fmt.Errorf("invalid key:value format: '%s'", part)
+			if key == "" {
+				return nil, fmt.Errorf("invalid key:value format: '%s' (key cannot be empty)", part)
+			}
+
+			// Special validation for negated queries with empty values
+			if isNegated && value == "" {
+				return nil, fmt.Errorf("invalid negation syntax: '!%s:' (negated key:value queries must have a value)", key)
 			}
 
 			// Remove quotes from value if present
@@ -106,19 +135,35 @@ func (q *QueryEngine) ParseQuery(queryString string) (*QueryCriteria, error) {
 			}
 
 			if key == "path" {
-				criteria.FilePathPattern = &value
+				if isNegated {
+					criteria.NegateFilePathPattern = &value
+				} else {
+					criteria.FilePathPattern = &value
+				}
 			} else {
-				criteria.KeyFilter = &key
-				criteria.ValueFilter = &value
+				if isNegated {
+					criteria.NegateKeyFilter = &key
+					criteria.NegateValueFilter = &value
+				} else {
+					criteria.KeyFilter = &key
+					criteria.ValueFilter = &value
+				}
 			}
 		} else {
 			// Key existence format
-			criteria.KeyExists = &part
+			if isNegated {
+				criteria.NegateKeyExists = &part
+			} else {
+				criteria.KeyExists = &part
+			}
 		}
 	}
 
 	// Validate that we have at least one criterion (except for "*" case)
-	if criteria.KeyFilter == nil && criteria.KeyExists == nil && criteria.FilePathPattern == nil {
+	hasPositiveCriteria := criteria.KeyFilter != nil || criteria.KeyExists != nil || criteria.FilePathPattern != nil
+	hasNegativeCriteria := criteria.NegateKeyFilter != nil || criteria.NegateKeyExists != nil || criteria.NegateFilePathPattern != nil
+
+	if !hasPositiveCriteria && !hasNegativeCriteria {
 		return nil, fmt.Errorf("no valid search criteria found in query: '%s'", queryString)
 	}
 
@@ -312,7 +357,7 @@ func (q *QueryEngine) buildFileQuery(criteria *QueryCriteria) (string, []any) {
 
 	baseQuery := "SELECT id, path, last_modified, file_size FROM files"
 
-	// Add WHERE conditions
+	// Add positive WHERE conditions
 	if criteria.KeyExists != nil {
 		whereConditions = append(whereConditions, "id IN (SELECT file_id FROM metadata WHERE key = ?)")
 		args = append(args, *criteria.KeyExists)
@@ -331,6 +376,28 @@ func (q *QueryEngine) buildFileQuery(criteria *QueryCriteria) (string, []any) {
 		pattern := strings.ReplaceAll(*criteria.FilePathPattern, "*", "%")
 		pattern = strings.ReplaceAll(pattern, "?", "_")
 		whereConditions = append(whereConditions, "path LIKE ?")
+		args = append(args, pattern)
+	}
+
+	// Add negation WHERE conditions
+	if criteria.NegateKeyExists != nil {
+		whereConditions = append(whereConditions, "id NOT IN (SELECT file_id FROM metadata WHERE key = ?)")
+		args = append(args, *criteria.NegateKeyExists)
+	}
+
+	if criteria.NegateKeyFilter != nil && criteria.NegateValueFilter != nil {
+		// Exclude files that have this key-value combination
+		whereConditions = append(whereConditions, "id NOT IN (SELECT file_id FROM metadata WHERE key = ? AND value LIKE ?)")
+		// Wrap value with % for partial matching
+		pattern := "%" + *criteria.NegateValueFilter + "%"
+		args = append(args, *criteria.NegateKeyFilter, pattern)
+	}
+
+	if criteria.NegateFilePathPattern != nil {
+		// Convert glob pattern to SQL LIKE pattern
+		pattern := strings.ReplaceAll(*criteria.NegateFilePathPattern, "*", "%")
+		pattern = strings.ReplaceAll(pattern, "?", "_")
+		whereConditions = append(whereConditions, "path NOT LIKE ?")
 		args = append(args, pattern)
 	}
 
@@ -364,26 +431,47 @@ func (q *QueryEngine) buildCountQuery(criteria *QueryCriteria) (string, []any) {
 	baseQuery := "SELECT COUNT(DISTINCT f.id) FROM files f"
 
 	// Add JOIN if we need metadata
-	needsJoin := criteria.KeyExists != nil || (criteria.KeyFilter != nil && criteria.ValueFilter != nil)
+	needsJoin := criteria.KeyExists != nil || (criteria.KeyFilter != nil && criteria.ValueFilter != nil) ||
+		criteria.NegateKeyExists != nil || (criteria.NegateKeyFilter != nil && criteria.NegateValueFilter != nil)
 	if needsJoin {
-		baseQuery += " JOIN metadata m ON f.id = m.file_id"
+		baseQuery += " LEFT JOIN metadata m ON f.id = m.file_id"
 	}
 
-	// Add WHERE conditions (same as buildQuery)
+	// Add positive WHERE conditions
 	if criteria.KeyExists != nil {
-		whereConditions = append(whereConditions, "m.key = ?")
+		whereConditions = append(whereConditions, "f.id IN (SELECT file_id FROM metadata WHERE key = ?)")
 		args = append(args, *criteria.KeyExists)
 	}
 
 	if criteria.KeyFilter != nil && criteria.ValueFilter != nil {
-		whereConditions = append(whereConditions, "m.key = ? AND m.value = ?")
-		args = append(args, *criteria.KeyFilter, *criteria.ValueFilter)
+		whereConditions = append(whereConditions, "f.id IN (SELECT file_id FROM metadata WHERE key = ? AND value LIKE ?)")
+		pattern := "%" + *criteria.ValueFilter + "%"
+		args = append(args, *criteria.KeyFilter, pattern)
 	}
 
 	if criteria.FilePathPattern != nil {
 		pattern := strings.ReplaceAll(*criteria.FilePathPattern, "*", "%")
 		pattern = strings.ReplaceAll(pattern, "?", "_")
 		whereConditions = append(whereConditions, "f.path LIKE ?")
+		args = append(args, pattern)
+	}
+
+	// Add negation WHERE conditions
+	if criteria.NegateKeyExists != nil {
+		whereConditions = append(whereConditions, "f.id NOT IN (SELECT file_id FROM metadata WHERE key = ?)")
+		args = append(args, *criteria.NegateKeyExists)
+	}
+
+	if criteria.NegateKeyFilter != nil && criteria.NegateValueFilter != nil {
+		whereConditions = append(whereConditions, "f.id NOT IN (SELECT file_id FROM metadata WHERE key = ? AND value LIKE ?)")
+		pattern := "%" + *criteria.NegateValueFilter + "%"
+		args = append(args, *criteria.NegateKeyFilter, pattern)
+	}
+
+	if criteria.NegateFilePathPattern != nil {
+		pattern := strings.ReplaceAll(*criteria.NegateFilePathPattern, "*", "%")
+		pattern = strings.ReplaceAll(pattern, "?", "_")
+		whereConditions = append(whereConditions, "f.path NOT LIKE ?")
 		args = append(args, pattern)
 	}
 
@@ -435,13 +523,17 @@ func (q *QueryEngine) ValidateQuery(queryString string) error {
 // GetQueryExamples returns example query strings
 func (q *QueryEngine) GetQueryExamples() []string {
 	return []string{
-		"author:John Doe",         // Find files by author
-		"tags",                    // Find files that have tags
-		"author:John title:Guide", // Multiple criteria (AND)
-		"path:*.md",               // Find markdown files
-		"path:docs/*",             // Find files in docs directory
-		"category:tutorial",       // Find files by category
-		"published:true",          // Find published files
+		"author:John Doe",            // Find files by author
+		"tags",                       // Find files that have tags
+		"author:John title:Guide",    // Multiple criteria (AND)
+		"path:*.md",                  // Find markdown files
+		"path:docs/*",                // Find files in docs directory
+		"category:tutorial",          // Find files by category
+		"published:true",             // Find published files
+		"!tags:draft",                // Find files without draft tag (negation)
+		"!private",                   // Find files that don't have private key (negation)
+		"!path:temp/*",               // Find files not in temp directory (negation)
+		"tags:article !status:draft", // Combined positive and negative criteria
 	}
 }
 
@@ -451,12 +543,17 @@ func (q *QueryEngine) GetQuerySyntaxHelp() string {
   key:value    - Files with metadata key matching exact value
   key          - Files that have the specified metadata key  
   path:pattern - Files with path matching pattern (* for wildcard)
+  !key:value   - Files without metadata key matching exact value (negation)
+  !key         - Files that don't have the specified metadata key (negation)
+  !path:pattern - Files with path NOT matching pattern (negation)
   
 Examples:
-  author:"John Doe"    - Files authored by John Doe
-  tags                 - Files that have a tags field
-  path:*.md            - All markdown files
-  author:John tags     - Files by John that have tags (AND logic)`
+  author:"John Doe"      - Files authored by John Doe
+  tags                   - Files that have a tags field
+  path:*.md              - All markdown files
+  !tags:draft            - Files without draft tag
+  !private               - Files that don't have a private field
+  author:John !tags:draft - Files by John that are not drafts (combined)`
 }
 
 // CompilePathPattern compiles a glob pattern for path matching
