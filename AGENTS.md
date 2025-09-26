@@ -7,6 +7,8 @@ Auto-generated from all feature plans. Last updated: 2025-09-26
 - SQLite database with modernc.org/sqlite (pure Go, no CGO)
 - Makefile-based build system with multi-platform support
 - Comprehensive test suite (unit, integration, contract tests)
+- Go 1.25.1 + cobra (CLI), viper (config), modernc.org/sqlite (pure Go SQLite), slog (logging) (002-add-the-ability)
+- SQLite database with pure Go driver (no CGO dependencies) (002-add-the-ability)
 
 ## Project Structure
 ```
@@ -40,12 +42,9 @@ make clean             # Clean build artifacts
 - **Optimization**: -ldflags="-s -w" for smaller binaries
 
 ## Recent Changes
+- 002-add-the-ability: Added Go 1.25.1 + cobra (CLI), viper (config), modernc.org/sqlite (pure Go SQLite), slog (logging)
 - Phase 3.4-3.5 Integration Complete: Unit tests fixed, build system implemented
 - Added comprehensive Makefile with 20+ build targets
-- Implemented version command with build-time variable injection
-- Fixed unit tests to match current model structure (9 test functions passing)
-- Added multi-platform build support (5 platform targets)
-- Enhanced viper configuration with file/env/flag support
 
 <!-- MANUAL ADDITIONS START -->
 ## CLI Query Syntax
